@@ -1,6 +1,6 @@
 
 import numpy as np
-from scipy.special import erfc, erfcx
+from scipy.special import erfc, erfcx, log_ndtr
 from scipy.interpolate import interp1d
 from scipy.signal import fftconvolve
 
@@ -31,31 +31,42 @@ def fastGaLa(
     x0 = x_0 * 1000
     x = x - x0
 
-    # - erfc-based implementation - #
-    # L = (
-    #     np.exp(x / w_l + sigma**2 / (2 * w_l**2))
-    #     * erfc((x + sigma**2 / w_l) / (np.sqrt(2) * sigma))
+    # - erfcx-based implementation - #
+    # NOTE: unstable for |x - x_0| > ~38*sigma (+ sigma^2/w): erfcx overflows to inf
+    # while the Gaussian prefactor underflows to 0, giving NaN. Replaced by the
+    # log-space version below.
+    
+    # L = np.exp(-x**2/(2*sigma**2)) * erfcx(
+    #     (x + sigma**2/w_l)/(np.sqrt(2)*sigma)
     # )
-
-    # R = (
-    #     np.exp(-x / w_h + sigma**2 / (2 * w_h**2))
-    #     * erfc((-x + sigma**2 / w_h) / (np.sqrt(2) * sigma))
+    # R = np.exp(-x**2/(2*sigma**2)) * erfcx(
+    #     (-x + sigma**2/w_h)/(np.sqrt(2)*sigma)
     # )
+    # f = L + R
 
-    # - a more numerically stable implementation using erfcx instead of erfc - #
-    L = np.exp(-x**2/(2*sigma**2)) * erfcx(
-        (x + sigma**2/w_l)/(np.sqrt(2)*sigma)
+    # if not np.all(np.isfinite(f)) or np.max(f) == 0:
+    #     return np.full_like(x, np.nan, dtype=float)
+
+    # return A * f / np.max(f) + y
+
+
+    # - a more numerically stable implementation using log_ndtr - #
+    # Each tail term is exp(+-x/w + sigma^2/(2 w^2)) * erfc(z),
+    # with erfc(z) = 2 * Phi(-sqrt(2) z). log_ndtr gives log(Phi)
+    # without overflow; the factor 2 cancels in the normalisation.
+    log_L = (
+        x / w_l + sigma**2 / (2 * w_l**2)
+        + log_ndtr(-(x + sigma**2 / w_l) / sigma)
     )
-    R = np.exp(-x**2/(2*sigma**2)) * erfcx(
-        (-x + sigma**2/w_h)/(np.sqrt(2)*sigma)
+    log_R = (
+        -x / w_h + sigma**2 / (2 * w_h**2)
+        + log_ndtr(-(-x + sigma**2 / w_h) / sigma)
     )
-
-    f = L + R
-
-    if not np.all(np.isfinite(f)) or np.max(f) == 0:
+    log_f = np.logaddexp(log_L, log_R)
+    if not np.all(np.isfinite(log_f)):
         return np.full_like(x, np.nan, dtype=float)
 
-    return A * f / np.max(f) + y
+    return A * np.exp(log_f - np.max(log_f)) + y
 
 
 # =============================================================================
