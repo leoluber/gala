@@ -76,10 +76,10 @@ Example data are provided in the `data/` directory.
 
 If you use GaLa in your research, please cite the associated GaLa publication:
 
-> L. Luber, D. Benedikt, A. Singldinger, A. S. Urban,  
-> *Universal Statistics of Nanocrystal Photoluminescence*.
+> L. Luber, L. Reim, D. Benedikt, A. Singldinger, A. S. Urban,  
+> *Photoluminescence as a Quantitative Probe of Semiconductor Nanocrystals*.  
+> [Nano Lett. 2026; 10.1021/acs.nanolett.6c04076](https://doi.org/10.1021/acs.nanolett.6c04076).
 
-Please use the final publication DOI once available.
 
 ## Questions and issues
 
